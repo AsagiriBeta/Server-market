@@ -38,7 +38,7 @@ class Database {
 
     // 余额仓库需要在 init 后初始化
     private val balanceRepository: BalanceRepository by lazy {
-        BalanceRepository(connection, isMySQL)
+        BalanceRepository({ connection }, isMySQL)
     }
 
     // ============== 数据库连接 ==============
@@ -47,7 +47,7 @@ class Database {
     @Volatile
     private var allowAnyThreadConnectionAccess: Boolean = true
 
-    private val rawConnection: Connection
+    private val connections: TaskConnection
 
     /**
      * Direct JDBC connection; must be used only on the DB executor thread after initialization.
@@ -59,7 +59,7 @@ class Database {
                     "Database connection accessed off DB thread: ${Thread.currentThread().name}"
                 }
             }
-            return rawConnection
+            return connections.current()
         }
 
     // 数据库单线程执行器，串行化所有 DB 交互
@@ -71,20 +71,25 @@ class Database {
         val storage = Config.storageType.lowercase()
         isMySQL = storage == "mysql"
 
-        rawConnection = if (isMySQL) {
-            initializeMySQLConnection()
-        } else {
-            initializeSQLiteConnection()
-        }
+        // Capture the startup configuration; a config reload must not silently switch databases.
+        val mysqlFactory = if (isMySQL) createMySQLConnectionFactory() else null
+        val initialConnection = mysqlFactory?.open() ?: initializeSQLiteConnection()
 
         // 初始化表结构
-        val schemaManager = DatabaseSchemaManager(rawConnection, isMySQL)
-        schemaManager.createTables()
+        connections = TaskConnection(initialConnection, isMySQL) {
+            checkNotNull(mysqlFactory).open()
+        }
+        try {
+            DatabaseSchemaManager(initialConnection, isMySQL).createTables()
+        } catch (failure: Exception) {
+            try { connections.close() } catch (closeFailure: SQLException) { failure.addSuppressed(closeFailure) }
+            throw failure
+        }
 
         allowAnyThreadConnectionAccess = false
     }
 
-    private fun initializeMySQLConnection(): Connection {
+    private fun createMySQLConnectionFactory(): TaskConnection.Factory {
         // 构建 MySQL JDBC URL（XConomy 兼容表）
         try {
             Class.forName("com.mysql.cj.jdbc.Driver")
@@ -103,7 +108,9 @@ class Database {
         }
 
         val url = "jdbc:mysql://${Config.mysqlHost}:${Config.mysqlPort}/${Config.mysqlDatabase}?${baseParams.joinToString("&")}"
-        return DriverManager.getConnection(url, Config.mysqlUser, Config.mysqlPassword)
+        val user = Config.mysqlUser
+        val password = Config.mysqlPassword
+        return TaskConnection.Factory { DriverManager.getConnection(url, user, password) }
     }
 
     private fun initializeSQLiteConnection(): Connection {
@@ -135,7 +142,7 @@ class Database {
     fun <T> supplyAsync(block: (Connection) -> T): CompletableFuture<T> {
         return CompletableFuture.supplyAsync({
             try {
-                block(rawConnection)
+                block(connections.beforeTask())
             } catch (e: Exception) {
                 ServerMarket.LOGGER.error("Async database task failed", e)
                 throw e
@@ -148,7 +155,7 @@ class Database {
     fun runAsync(block: (Connection) -> Unit): CompletableFuture<Void> {
         return CompletableFuture.runAsync({
             try {
-                block(rawConnection)
+                block(connections.beforeTask())
             } catch (e: Exception) {
                 ServerMarket.LOGGER.error("Async database task failed", e)
                 throw e
@@ -289,7 +296,7 @@ class Database {
     fun close() {
         executor.execute {
             try {
-                connection.close()
+                connections.close()
                 ServerMarket.LOGGER.info("Database connection released")
             } catch (e: SQLException) {
                 ServerMarket.LOGGER.error("Error while closing database connection", e)

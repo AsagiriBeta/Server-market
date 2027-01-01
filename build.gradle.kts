@@ -180,6 +180,7 @@ tasks.processResources {
     inputs.property("version", project.version)
     inputs.property("minecraft_version", minecraftVersion)
     inputs.property("minecraft_range", activeGroup.minecraftRange)
+    inputs.property("java_version", targetJavaVersion)
     inputs.property("loader_version", loaderVersion)
     inputs.property("kotlin_loader_version", kotlinLoaderVersion)
     inputs.property("fabric_version", fabricVersion)
@@ -190,6 +191,7 @@ tasks.processResources {
             "version" to project.version,
             "minecraft_version" to minecraftVersion,
             "minecraft_range" to activeGroup.minecraftRange,
+            "java_version" to targetJavaVersion,
             "loader_version" to loaderVersion,
             "kotlin_loader_version" to kotlinLoaderVersion,
             "fabric_version" to fabricVersion,
@@ -239,3 +241,14 @@ publishing {
         }
     }
 }
+
+// Regression test uses only JDK JDBC interfaces and does not need a live server.
+val checkConnectionLifecycle by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("asagiribeta.serverMarket.repository.TaskConnectionTest")
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(toolchainJavaVersion))
+    })
+}
+tasks.check { dependsOn(checkConnectionLifecycle) }
