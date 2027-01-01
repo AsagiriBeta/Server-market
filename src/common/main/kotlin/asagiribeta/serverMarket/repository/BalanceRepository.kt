@@ -24,9 +24,12 @@ import java.util.*
  * 3. 不在 Database 层提供过多 *Async 方法，保持职责单一
  */
 internal class BalanceRepository(
-    private val connection: Connection,
+    private val connectionProvider: () -> Connection,
     private val isMySQL: Boolean
 ) {
+    // Resolve the task connection on every access; never retain a disconnected JDBC session.
+    private val connection: Connection get() = connectionProvider()
+
     data class BalanceRankEntry(val uuid: UUID, val name: String, val balance: Double)
 
     // XConomy 兼容（MySQL模式）

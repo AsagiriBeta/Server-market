@@ -3,7 +3,7 @@
 ## Requirements
 
 - **Minecraft server**: 1.20 – 1.21.11 (Fabric)
-- **Java**: **25** recommended for **1.21.9 – 1.21.11** (Common Economy API and current server practice); Java 21 for 1.20.5 – 1.21.8; Java 17 for 1.20 – 1.20.4
+- **Java**: **25** for the **1.21.11** build; Java 21 for 1.20.5 – 1.21.10; Java 17 for 1.20 – 1.20.4
 - **Fabric Loader** and **Fabric API** (version matched to your MC version)
 - **Fabric Language Kotlin**
 - **Fabric Permissions API** (required at runtime)
@@ -29,7 +29,9 @@
 | `Server-market_1_21_1-*.jar` | 1.21 – 1.21.1 |
 | `Server-market_1_21_5-*.jar` | 1.21.2 – 1.21.5 |
 | `Server-market_1_21_8-*.jar` | 1.21.6 – 1.21.8 |
-| `Server-market_1_21_11-*.jar` | 1.21.9 – 1.21.11 |
+| `Server-market_1_21_9-*.jar` | 1.21.9 |
+| `Server-market_1_21_10-*.jar` | 1.21.10 |
+| `Server-market_1_21_11-*.jar` | 1.21.11 |
 
 3. Place the JAR in your server's `mods/` folder alongside Fabric API, Kotlin, and Permissions API.
 4. Start the server once to generate the config file.

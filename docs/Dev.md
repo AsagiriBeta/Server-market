@@ -2,8 +2,8 @@
 
 ## Prerequisites
 
-- **JDK 25** — build/run latest group `1_21_11` (MC 1.21.9–1.21.11; production servers commonly use Java 25)
-- **JDK 21** — sufficient for groups `1_20_6` through `1_21_8`
+- **JDK 25** — build/run latest group `1_21_11` (MC 1.21.11; production servers use Java 25 for this build)
+- **JDK 21** — sufficient for groups `1_20_6` through `1_21_10`
 - **JDK 17** — legacy group `1_20_4` (`--release 17` bytecode)
 - Git
 
@@ -12,7 +12,7 @@ Use the Gradle wrapper: `./gradlew`
 ## Build
 
 ```bash
-# Build all version groups (6 JARs)
+# Build all version groups (8 JARs)
 ./gradlew buildAll
 
 # Build a single group
@@ -30,7 +30,9 @@ Version groups are defined in `gradle.properties` (`version_groups`, `group.*`).
 | `1_21_1` | 1.21 – 1.21.1 | `v1_20_6` |
 | `1_21_5` | 1.21.2 – 1.21.5 | `v1_20_6` |
 | `1_21_8` | 1.21.6 – 1.21.8 | `v1_20_6` |
-| `1_21_11` | 1.21.9 – 1.21.11 | `v1_21_11` |
+| `1_21_9` | 1.21.9 | `v1_21_11` |
+| `1_21_10` | 1.21.10 | `v1_21_11` |
+| `1_21_11` | 1.21.11 | `v1_21_11` |
 
 There is no separate linter; `:compileKotlin` during `build` is the main static check.
 
@@ -126,7 +128,7 @@ Each version-group JAR bundles a **MC- and Java-matched** [Common Economy API](h
 | JAR suffix | Bundled API | Money type | Java |
 |------------|-------------|------------|------|
 | `1_20_4` | 1.1.1 | `long` minor units | 17 |
-| `1_20_6` – `1_21_8` | 1.2.1 | `long` minor units | 21 |
+| `1_20_6` – `1_21_10` | 1.2.1 | `long` minor units | 21 |
 | `1_21_11` | 2.0.0 | `BigInteger` minor units | 25 |
 
 ```kotlin
@@ -174,3 +176,7 @@ ServerMarketEvents.POST_PURCHASE.register { buyer, itemId, qty, cost, success ->
 - `gradle.properties` — mod version, version groups, dependency pins
 - `build.gradle.kts` — multi-version overlay build logic
 - `AGENTS.md` — Cursor Cloud agent instructions (not user-facing wiki)
+
+### JDBC connection lifecycle
+
+MySQL connections are validated before each serialized database task and replaced if invalid. No interrupted transaction or SQL write is automatically replayed. SQLite retains its original single connection. Run `./gradlew checkConnectionLifecycle -Pmc_group=1_21_10` for the driver-free lifecycle regression test; confirm against a disposable MySQL server before relying on recovery in production.
