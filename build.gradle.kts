@@ -252,3 +252,9 @@ val checkConnectionLifecycle by tasks.registering(JavaExec::class) {
     })
 }
 tasks.check { dependsOn(checkConnectionLifecycle) }
+
+// The standalone JDBC regression is executed by checkConnectionLifecycle, not JUnit.
+// Gradle 9 otherwise fails when the standard Test task finds no framework tests.
+tasks.test {
+    failOnNoDiscoveredTests = false
+}
